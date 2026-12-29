@@ -1,0 +1,41 @@
+package com.drex.v2rayvpn
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class XrayConfigBuilderTest {
+    @Test
+    fun createsSeparateXrayOutboundForEachProtocol() {
+        val protocols = mapOf(
+            ServerProtocol.VLESS to "\"protocol\":\"vless\"",
+            ServerProtocol.VMESS to "\"protocol\":\"vmess\"",
+            ServerProtocol.TROJAN to "\"protocol\":\"trojan\"",
+            ServerProtocol.SHADOWSOCKS to "\"protocol\":\"shadowsocks\"",
+            ServerProtocol.HYSTERIA2 to "\"protocol\":\"hysteria\""
+        )
+
+        protocols.forEach { (protocol, expected) ->
+            val config = XrayConfigBuilder.build(
+                ServerProfile(
+                    id = "test",
+                    name = "test",
+                    protocol = protocol,
+                    host = "vpn.example.net",
+                    port = 443,
+                    credential = "credential",
+                    method = "aes-128-gcm"
+                )
+            )
+            assertTrue("$protocol must have its protocol outbound", config.contains(expected))
+            assertTrue("$protocol must route the Android tunnel", config.contains("\"drex-tun\""))
+            assertTrue("$protocol must provide an IPv6 tunnel gateway", config.contains("fd77::1/126"))
+        }
+    }
+
+    @Test
+    fun rejectsPlaceholderServersInsteadOfStartingAnEmptyTunnel() {
+        val sample = ServerList.servers.first()
+        assertEquals(false, sample.isReady())
+    }
+}
