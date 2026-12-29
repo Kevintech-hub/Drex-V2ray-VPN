@@ -19,7 +19,7 @@ echo "6dd2e2a0d7a07713790b96109020667594db920153c5a0e924a7dbfa166330e0  app/libs
 
 ## Configure bundled servers
 
-Edit `ServerList.kt` before building. Replace the sample values with connection details for servers you control, and remove `placeholder = true` from each completed profile. Do not commit credentials for servers that should remain private.
+Edit `ServerList.kt` before building to add or change bundled server profiles. The first entry is the VMess configuration supplied for the “AIRTEL ACTIVATED SIMCARD V2RAY” label; the other two are disabled examples. A bundled profile's server credentials are part of the public source and extractable from the APK, so only use details you are authorized to publish. The app cannot guarantee the supplied endpoint is online or that a mobile carrier permits the connection.
 
 ## Release signing
 

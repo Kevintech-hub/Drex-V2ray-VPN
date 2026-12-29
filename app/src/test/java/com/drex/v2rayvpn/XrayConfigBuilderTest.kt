@@ -35,7 +35,19 @@ class XrayConfigBuilderTest {
 
     @Test
     fun rejectsPlaceholderServersInsteadOfStartingAnEmptyTunnel() {
-        val sample = ServerList.servers.first()
+        val sample = ServerList.servers.first(ServerProfile::placeholder)
         assertEquals(false, sample.isReady())
+    }
+
+    @Test
+    fun bundledAirtelProfileBuildsAsVmess() {
+        val profile = ServerList.servers.first()
+        assertEquals("AIRTEL ACTIVATED SIMCARD V2RAY", profile.name)
+        assertEquals(ServerProtocol.VMESS, profile.protocol)
+        assertEquals(true, profile.isReady())
+
+        val config = XrayConfigBuilder.build(profile)
+        assertTrue(config.contains("\"address\":\"v2ray.cool\""))
+        assertTrue(config.contains("\"port\":10086"))
     }
 }
