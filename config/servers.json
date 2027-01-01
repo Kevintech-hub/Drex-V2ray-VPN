@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "servers": [
+    {
+      "id": "airtel-vmess",
+      "name": "AIRTEL ACTIVATED SIMCARD V2RAY",
+      "country": "Airtel",
+      "protocol": "VMESS",
+      "host": "v2ray.cool",
+      "port": 10086,
+      "credential": "a3482e88-686a-4a58-8126-99c9df64b7bf",
+      "method": "",
+      "network": "tcp",
+      "tls": false,
+      "serverName": "",
+      "transportHost": "",
+      "path": "",
+      "flow": ""
+    }
+  ]
+}

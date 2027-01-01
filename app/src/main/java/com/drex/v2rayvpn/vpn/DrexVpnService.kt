@@ -15,7 +15,7 @@ import com.drex.v2rayvpn.ConnectionSnapshot
 import com.drex.v2rayvpn.ConnectionState
 import com.drex.v2rayvpn.MainActivity
 import com.drex.v2rayvpn.R
-import com.drex.v2rayvpn.ServerList
+import com.drex.v2rayvpn.ServerCatalog
 import com.drex.v2rayvpn.XrayRuntime
 import com.drex.v2rayvpn.XrayConfigBuilder
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +41,7 @@ class DrexVpnService : VpnService() {
     private var trafficJob: Job? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ServerCatalog.initialize(applicationContext)
         ensureNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.status_connecting)))
 
@@ -65,7 +66,7 @@ class DrexVpnService : VpnService() {
     }
 
     private fun startTunnel(serverId: String?) {
-        val profile = ServerList.servers.firstOrNull { it.id == serverId }
+        val profile = ServerCatalog.state.value.servers.firstOrNull { it.id == serverId }
         if (profile == null || !profile.isReady()) {
             ConnectionState.update(ConnectionSnapshot())
             stopForeground(STOP_FOREGROUND_REMOVE)

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,7 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,8 +88,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ServerCatalog.initialize(applicationContext)
         setContent {
             val snapshot by ConnectionState.state.collectAsState()
+            val catalog by ServerCatalog.state.collectAsState()
             var darkTheme by remember { mutableStateOf(true) }
 
             LaunchedEffect(snapshot.connected) {
@@ -104,7 +108,9 @@ class MainActivity : ComponentActivity() {
             DrexTheme(darkTheme) {
                 DrexHomeScreen(
                     snapshot = snapshot,
-                    selectedServerId = snapshot.serverId,
+                    serverProfiles = catalog.servers,
+                    catalogVersion = catalog.version,
+                    catalogRefreshing = catalog.refreshing,
                     isDarkTheme = darkTheme,
                     onThemeToggle = { darkTheme = !darkTheme },
                     onStartSelected = { profile ->
@@ -118,10 +124,16 @@ class MainActivity : ComponentActivity() {
                             if (prepare == null) startVpn(profile.id) else vpnPermission.launch(prepare)
                         }
                     },
+                    onDisconnect = { stopVpn() },
                     onAutoSelect = { runAutoSelect() }
                 )
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ServerCatalog.refresh(applicationContext)
     }
 
     private fun startVpn(serverId: String) {
@@ -141,7 +153,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun runAutoSelect() {
-        val readyServers = ServerList.servers.filter(ServerProfile::isReady)
+        val readyServers = ServerCatalog.state.value.servers.filter(ServerProfile::isReady)
         if (readyServers.isEmpty()) {
             Toast.makeText(this, R.string.no_ready_servers, Toast.LENGTH_LONG).show()
             return
@@ -215,13 +227,21 @@ private fun DrexTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
 @Composable
 private fun DrexHomeScreen(
     snapshot: ConnectionSnapshot,
-    selectedServerId: String?,
+    serverProfiles: List<ServerProfile>,
+    catalogVersion: Int,
+    catalogRefreshing: Boolean,
     isDarkTheme: Boolean,
     onThemeToggle: () -> Unit,
     onStartSelected: (ServerProfile) -> Unit,
+    onDisconnect: () -> Unit,
     onAutoSelect: () -> Unit
 ) {
     var showAbout by remember { mutableStateOf(false) }
+    var showServerPicker by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedServerId by remember {
+        mutableStateOf(snapshot.serverId ?: serverProfiles.firstOrNull(ServerProfile::isReady)?.id)
+    }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -232,6 +252,14 @@ private fun DrexHomeScreen(
             kotlinx.coroutines.delay(1_000)
         }
     }
+    LaunchedEffect(serverProfiles) {
+        if (serverProfiles.none { it.id == selectedServerId }) {
+            selectedServerId = serverProfiles.firstOrNull(ServerProfile::isReady)?.id
+        }
+    }
+    LaunchedEffect(snapshot.serverId) {
+        if (snapshot.serverId != null) selectedServerId = snapshot.serverId
+    }
 
     if (showAbout) {
         AlertDialog(
@@ -241,6 +269,70 @@ private fun DrexHomeScreen(
             confirmButton = {
                 TextButton(onClick = { showAbout = false }) {
                     Text(stringResource(R.string.dialog_ok))
+                }
+            }
+        )
+    }
+    if (showServerPicker) {
+        val visibleServers = serverProfiles.filter {
+            it.name.contains(searchQuery, ignoreCase = true) ||
+                it.country.contains(searchQuery, ignoreCase = true) ||
+                it.protocol.label.contains(searchQuery, ignoreCase = true)
+        }
+        AlertDialog(
+            onDismissRequest = {
+                showServerPicker = false
+                searchQuery = ""
+            },
+            title = { Text(stringResource(R.string.choose_server)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                ) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.search_servers)) }
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    if (visibleServers.isEmpty()) {
+                        Text(
+                            stringResource(R.string.no_matching_servers),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 14.dp)
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .heightIn(max = 320.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            visibleServers.forEach { profile ->
+                                ServerRow(
+                                    profile = profile,
+                                    selected = profile.id == selectedServerId,
+                                    onClick = {
+                                        selectedServerId = profile.id
+                                        showServerPicker = false
+                                        searchQuery = ""
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showServerPicker = false
+                    searchQuery = ""
+                }) {
+                    Text(stringResource(R.string.dialog_close))
                 }
             }
         )
@@ -344,36 +436,18 @@ private fun DrexHomeScreen(
             }
 
             AutoSelectCard(
-                isLoading = snapshot.autoSelecting,
+                isChecking = snapshot.autoSelecting,
+                isRefreshingCatalog = catalogRefreshing,
                 onClick = onAutoSelect
             )
             Spacer(Modifier.height(14.dp))
 
-            Text(
-                stringResource(R.string.servers_title),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp,
-                modifier = Modifier.padding(start = 4.dp, bottom = 9.dp)
+            val selectedProfile = serverProfiles.firstOrNull { it.id == selectedServerId }
+            ServerPickerCard(
+                profile = selectedProfile,
+                catalogVersion = catalogVersion,
+                onClick = { showServerPicker = true }
             )
-            ServerList.servers.forEach { server ->
-                ServerRow(
-                    profile = server,
-                    selected = selectedServerId == server.id,
-                    onClick = { onStartSelected(server) }
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-
-            if (ServerList.servers.none(ServerProfile::isReady)) {
-                Text(
-                    stringResource(R.string.empty_servers_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 6.dp, top = 2.dp, bottom = 14.dp)
-                )
-            }
 
             TrafficSummary(snapshot)
             Spacer(Modifier.height(22.dp))
@@ -393,9 +467,12 @@ private fun DrexHomeScreen(
                 connected = snapshot.connected,
                 connecting = snapshot.connecting,
                 onClick = {
-                    val selected = ServerList.servers.firstOrNull { it.id == selectedServerId }
-                        ?: ServerList.servers.firstOrNull(ServerProfile::isReady)
-                    if (selected == null) onAutoSelect() else onStartSelected(selected)
+                    if (snapshot.connected) {
+                        onDisconnect()
+                    } else {
+                        val selected = serverProfiles.firstOrNull { it.id == selectedServerId }
+                        if (selected == null) onAutoSelect() else onStartSelected(selected)
+                    }
                 }
             )
             Text(
@@ -462,7 +539,11 @@ private fun StatusBadge(snapshot: ConnectionSnapshot) {
 }
 
 @Composable
-private fun AutoSelectCard(isLoading: Boolean, onClick: () -> Unit) {
+private fun AutoSelectCard(
+    isChecking: Boolean,
+    isRefreshingCatalog: Boolean,
+    onClick: () -> Unit
+) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(24.dp),
@@ -475,9 +556,44 @@ private fun AutoSelectCard(isLoading: Boolean, onClick: () -> Unit) {
         ServerCardContents(
             glyph = "✦",
             name = stringResource(R.string.auto_select),
-            subtitle = stringResource(if (isLoading) R.string.connecting_server else R.string.auto_select_subtitle),
-            trailing = if (isLoading) "…" else "FASTEST",
+            subtitle = stringResource(
+                when {
+                    isChecking -> R.string.connecting_server
+                    isRefreshingCatalog -> R.string.updating_catalog
+                    else -> R.string.auto_select_subtitle
+                }
+            ),
+            trailing = when {
+                isChecking -> "…"
+                isRefreshingCatalog -> "SYNC"
+                else -> "FASTEST"
+            },
             enabled = true
+        )
+    }
+}
+
+@Composable
+private fun ServerPickerCard(
+    profile: ServerProfile?,
+    catalogVersion: Int,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        ServerCardContents(
+            glyph = profile?.let { protocolGlyph(it.protocol) } ?: "⌕",
+            name = profile?.name ?: stringResource(R.string.choose_server),
+            subtitle = profile?.let {
+                "${it.subtitle}  •  ${stringResource(R.string.catalog_version, catalogVersion)}"
+            } ?: stringResource(R.string.no_servers_available),
+            trailing = stringResource(R.string.change_server),
+            enabled = profile != null
         )
     }
 }
@@ -507,7 +623,7 @@ private fun ServerRow(profile: ServerProfile, selected: Boolean, onClick: () -> 
             glyph = protocolGlyph(profile.protocol),
             name = profile.name,
             subtitle = profile.subtitle,
-            trailing = if (profile.placeholder) "SOURCE" else if (selected) "SELECTED" else "›",
+            trailing = if (selected) "SELECTED" else "›",
             enabled = profile.isReady()
         )
     }

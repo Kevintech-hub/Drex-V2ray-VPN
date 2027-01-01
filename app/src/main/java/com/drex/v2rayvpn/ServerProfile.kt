@@ -5,7 +5,7 @@ enum class ServerProtocol(val label: String) {
     VMESS("VMess"),
     TROJAN("Trojan"),
     SHADOWSOCKS("Shadowsocks"),
-    HYSTERIA2("Hysteria 2")
+    HYSTERIA2("Hysteria 2 (UDP)")
 }
 
 data class ServerProfile(
@@ -22,6 +22,7 @@ data class ServerProfile(
     val transportHost: String = "",
     val path: String = "",
     val flow: String = "",
+    val country: String = "",
     val placeholder: Boolean = false
 ) {
     fun isReady(): Boolean {
@@ -33,5 +34,5 @@ data class ServerProfile(
     }
 
     val subtitle: String
-        get() = "$host:$port  •  ${protocol.label}"
+        get() = listOf(country, protocol.label).filter(String::isNotBlank).joinToString("  •  ")
 }

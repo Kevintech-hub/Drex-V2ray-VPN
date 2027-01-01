@@ -1,21 +1,25 @@
 <resources>
     <string name="app_name">Drex V2ray VPN</string>
-    <string name="version_label">Version 1.0</string>
+    <string name="version_label">Version 1.1</string>
     <string name="status_connected">ON</string>
     <string name="status_disconnected">OFF</string>
     <string name="status_connecting">CONNECTING</string>
     <string name="auto_select">Auto Select</string>
     <string name="auto_select_subtitle">Connect to the fastest configured server</string>
-    <string name="servers_title">YOUR SERVERS</string>
-    <string name="empty_servers_title">No ready servers yet</string>
-    <string name="empty_servers_body">Replace the example entries in ServerList.kt with your own server details, then build the APK again.</string>
+    <string name="choose_server">Choose a server</string>
+    <string name="change_server">CHANGE</string>
+    <string name="catalog_version">Catalog v%1$d</string>
+    <string name="search_servers">Search country or protocol</string>
+    <string name="no_matching_servers">No matching servers.</string>
+    <string name="no_servers_available">No servers are currently available.</string>
     <string name="connect">Connect</string>
     <string name="disconnect">Disconnect</string>
     <string name="connected_successfully">Connected Successfully</string>
     <string name="connecting_server">Checking your servers…</string>
+    <string name="updating_catalog">Updating server list…</string>
     <string name="no_ready_servers">No configured servers are ready to connect.</string>
     <string name="auto_select_failed">Could not reach any configured server.</string>
-    <string name="server_not_configured">Add your server details in ServerList.kt before building.</string>
+    <string name="server_not_configured">This server is not configured correctly.</string>
     <string name="connection_failed">Could not start the VPN connection.</string>
     <string name="download_total">Download</string>
     <string name="upload_total">Upload</string>
@@ -25,11 +29,12 @@
     <string name="menu_title">Drex V2ray VPN</string>
     <string name="menu_home">Home</string>
     <string name="menu_about">About</string>
-    <string name="about_body">A private VPN client for servers you control. No account, backend, or remote server list.</string>
+    <string name="about_body">A private VPN client with a server catalog updated over HTTPS. New VPN features still require an app update.</string>
     <string name="protocol_vless">VLESS</string>
     <string name="protocol_vmess">VMess</string>
     <string name="protocol_trojan">Trojan</string>
     <string name="protocol_shadowsocks">Shadowsocks</string>
-    <string name="protocol_hysteria2">Hysteria 2</string>
+    <string name="protocol_hysteria2">Hysteria 2 (UDP)</string>
     <string name="dialog_ok">OK</string>
+    <string name="dialog_close">Close</string>
 </resources>
