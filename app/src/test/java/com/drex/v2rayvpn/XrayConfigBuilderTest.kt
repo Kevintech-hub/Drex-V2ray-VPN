@@ -35,7 +35,15 @@ class XrayConfigBuilderTest {
 
     @Test
     fun rejectsPlaceholderServersInsteadOfStartingAnEmptyTunnel() {
-        val sample = ServerList.servers.first(ServerProfile::placeholder)
+        val sample = ServerProfile(
+            id = "sample-vless",
+            name = "VLESS example",
+            protocol = ServerProtocol.VLESS,
+            host = "vpn.example.net",
+            port = 443,
+            credential = "replace-with-vless-uuid",
+            placeholder = true
+        )
         assertEquals(false, sample.isReady())
     }
 
